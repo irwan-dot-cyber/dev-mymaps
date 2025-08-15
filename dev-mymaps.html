@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peta Lokasi</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+<style>
+  body, html { margin: 0; padding: 0; height: 100%; }
+  #map { width: 100%; height: 100%; }
+  .leaflet-top.leaflet-left { margin-top: 70px; } /* untuk tombol kiri bawah */
+  .custom-button {
+    background-color: #4CAF50;
+    color: white;
+    padding: 6px 10px;
+    margin-bottom: 5px;
+    cursor: pointer;
+    font-size: 14px;
+    border: none;
+    border-radius: 4px;
+  }
+  .custom-control {
+    background: white;
+    padding: 5px;
+    border-radius: 5px;
+  }
+  #search-container {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 1000;
+    display: flex;
+    gap: 5px;
+  }
+  #search-input {
+    padding: 5px;
+    border-radius: 4px;
+    border: 1px solid #ccc;
+    width: 200px;
+  }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div id="search-container">
+  <input type="text" id="search-input" placeholder="Cari lokasi...">
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+<script>
+// Data lokasi
+const locations = [
+  ["D.I. Alue Peudeung", 4.905597755, 97.07767342],
+  ["D.I.R. Tanjung Sejaro", -2.9681421, 104.7309104],
+  ["D.I.R. Parebok", -2.957959107, 112.9278095],
+  ["D.I.R. Kuala Jelai", -2.954167, 110.761667],
+  ["D.I. Paluh Manan", 3.75116, 98.57783],
+  ["D.I. Kolam", 3.62731, 98.78792],
+  ["D.I. Bukit Setia", 3.94227, 98.459],
+  ["D.I. Kerpei", 3.61064, 98.38525],
+  ["D.I. Pardomuan Nauli", 3.67036, 98.39548],
+  ["D.I. Tanjung Keriahan", 3.577778, 98.34432],
+  // tambahkan semua lokasi lainnya...
+];
+
+// Inisialisasi map
+const map = L.map('map').setView([0.0, 110.0], 5);
+
+// Basemap
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap'
+}).addTo(map);
+
+// Routing control global
+let routingControl = null;
+
+// Fungsi format waktu tempuh
+function formatDuration(seconds) {
+  let days = Math.floor(seconds / 86400);
+  let hours = Math.floor((seconds % 86400) / 3600);
+  let minutes = Math.floor((seconds % 3600) / 60);
+  return `${days} hari ${hours} jam ${minutes} menit`;
+}
+
+// Tambahkan marker
+const markers = [];
+locations.forEach(loc => {
+  const marker = L.marker([loc[1], loc[2]]).addTo(map)
+    .bindPopup(`<b>${loc[0]}</b><br><button onclick="routeTo(${loc[1]}, ${loc[2]})">Tunjukkan Rute</button>`);
+  markers.push(marker);
+});
+
+// Fungsi routing ke lokasi
+function routeTo(lat, lng) {
+  if (!navigator.geolocation) { alert("Geolocation tidak didukung"); return; }
+
+  navigator.geolocation.getCurrentPosition(position => {
+    const start = [position.coords.latitude, position.coords.longitude];
+    const end = [lat, lng];
+
+    if (routingControl) map.removeControl(routingControl);
+
+    routingControl = L.Routing.control({
+      waypoints: [L.latLng(start), L.latLng(end)],
+      routeWhileDragging: true,
+      show: false,
+      createMarker: function() { return null; }
+    }).addTo(map);
+
+    routingControl.on('routesfound', function(e) {
+      const route = e.routes[0];
+      const duration = formatDuration(route.summary.totalTime);
+      alert(`Jarak: ${route.summary.totalDistance/1000} km\nWaktu tempuh: ${duration}`);
+    });
+  });
+}
+
+// Custom controls kiri bawah
+const customControl = L.control({position: 'bottomleft'});
+customControl.onAdd = function(map) {
+  const div = L.DomUtil.create('div', 'custom-control');
+  div.innerHTML = `
+    <button class="custom-button" onclick="window.location.href='https://s.pu.go.id/MTI4OA/Pelaksanaan_INPRES2_Tahap1'">Beranda</button>
+    <button class="custom-button" onclick="resetRoute()">Reset Rute</button>
+    <button class="custom-button" id="myPositionBtn" style="background-color:green;" onclick="goMyPosition()">Posisi Saya</button>
+  `;
+  return div;
+};
+customControl.addTo(map);
+
+// Fungsi Reset Rute
+function resetRoute() {
+  if (routingControl) {
+    map.removeControl(routingControl);
+    routingControl = null;
+  }
+}
+
+// Fungsi Posisi Saya
+function goMyPosition() {
+  if (!navigator.geolocation) { alert("Geolocation tidak didukung"); return; }
+
+  navigator.geolocation.getCurrentPosition(position => {
+    map.setView([position.coords.latitude, position.coords.longitude], 14);
+  });
+}
+
+// Pencarian lokasi
+document.getElementById('search-input').addEventListener('input', function(e) {
+  const query = e.target.value.toLowerCase();
+  markers.forEach((marker, i) => {
+    if (locations[i][0].toLowerCase().includes(query)) marker.addTo(map);
+    else map.removeLayer(marker);
+  });
+});
+</script>
+</body>
+</html>
